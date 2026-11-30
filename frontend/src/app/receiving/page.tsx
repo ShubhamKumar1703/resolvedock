@@ -605,6 +605,21 @@ function ReceivingDockContent() {
                 <span className="px-2 py-0.5 rounded bg-[#f4f6f8] border border-[#d8e0e8] text-[#4b5d73]">
                   Mic: {live.permissionState}
                 </span>
+                <span
+                  className={`px-2 py-0.5 rounded border ${
+                    live.connectionState === "connected" && live.isCapturing
+                      ? pushToTalk && !live.pttActive
+                        ? "bg-amber-50 border-amber-200 text-amber-800"
+                        : "bg-teal-50 border-teal-200 text-teal-800"
+                      : "bg-[#f4f6f8] border-[#d8e0e8] text-[#4b5d73]"
+                  }`}
+                >
+                  {live.connectionState === "connected" && live.isCapturing
+                    ? pushToTalk && !live.pttActive
+                      ? `Audio: PTT gated (${live.audioChunksSent})`
+                      : `Audio: streaming (${live.audioChunksSent})`
+                    : "Audio: inactive"}
+                </span>
               </div>
             </div>
 
@@ -722,6 +737,8 @@ function ReceivingDockContent() {
                 <span>
                   {live.isAgentSpeaking
                     ? "ResolveDock speaking..."
+                    : live.agentResponseStatus === "interrupted"
+                    ? "Agent interrupted"
                     : "Agent audio idle"}
                 </span>
               </div>

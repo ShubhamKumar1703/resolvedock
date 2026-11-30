@@ -41,6 +41,7 @@ def build_system_instruction(case: ReceivingCase, evidence_ids: list[str] | None
         "'Actual 116 hain', 'Do cartons damaged hain', 'quality hold mein rakhna').\n"
         "- Speak naturally, calmly, and concisely in the operator's preferred Hinglish/English mix.\n"
         "- Ask short clarification questions when counts or damage are ambiguous.\n"
+        "- In noisy dock environments, if any spoken quantity is unclear, partially masked, or uncertain due to background noise, ask the operator to repeat and confirm the exact count rather than guessing or inventing a number.\n"
         "- Support mid-sentence interruptions and corrections. Do NOT assume the first number stated is final.\n"
         "- When the operator corrects a count (e.g., 117 corrected to 116), track ONLY the updated final "
         "physical count and explicitly read back both physical_qty and damaged_qty for confirmation.\n"

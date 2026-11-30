@@ -16,6 +16,13 @@ export type LiveConnectionState =
   | "connected"
   | "error";
 
+export type AgentResponseStatus =
+  | "idle"
+  | "speaking"
+  | "interrupted"
+  | "responded"
+  | "error";
+
 interface UseGeminiLiveOptions {
   caseId: string | null;
   getIdToken: TokenProvider;
@@ -34,9 +41,13 @@ export function useGeminiLive({
   const [liveError, setLiveError] = useState<string | null>(null);
   const [activeModel, setActiveModel] = useState<string | null>(null);
   const [transcripts, setTranscripts] = useState<TranscriptItem[]>([]);
+  const [audioChunksSent, setAudioChunksSent] = useState<number>(0);
+  const [agentResponseStatus, setAgentResponseStatus] =
+    useState<AgentResponseStatus>("idle");
 
   const wsRef = useRef<WebSocket | null>(null);
   const readyRef = useRef<boolean>(false);
+  const audioChunksSentRef = useRef<number>(0);
   const sessionSeqRef = useRef<number>(0);
   const activeCaseIdRef = useRef<string | null>(caseId);
   activeCaseIdRef.current = caseId;
@@ -77,16 +88,17 @@ export function useGeminiLive({
     []
   );
 
-  const sendJsonSafe = useCallback((payload: Record<string, unknown>) => {
+  const sendJsonSafe = useCallback((payload: Record<string, unknown>): boolean => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN || !readyRef.current) {
-      return;
+      return false;
     }
     // Guard against excessive outbound buffering
     if (ws.bufferedAmount > 512 * 1024) {
-      return;
+      return false;
     }
     ws.send(JSON.stringify(payload));
+    return true;
   }, []);
 
   const {
@@ -103,17 +115,29 @@ export function useGeminiLive({
   } = useAudioCapture({
     pushToTalk,
     onPcm16Chunk: (base64Pcm) => {
-      sendJsonSafe({
+      const sent = sendJsonSafe({
         type: "audio",
         mime_type: "audio/pcm;rate=16000",
         data: base64Pcm,
       });
+      if (sent) {
+        audioChunksSentRef.current += 1;
+        if (
+          audioChunksSentRef.current === 1 ||
+          audioChunksSentRef.current % 8 === 0
+        ) {
+          setAudioChunksSent(audioChunksSentRef.current);
+        }
+      }
     },
   });
 
   const stopSession = useCallback(() => {
     sessionSeqRef.current += 1;
     readyRef.current = false;
+    audioChunksSentRef.current = 0;
+    setAudioChunksSent(0);
+    setAgentResponseStatus("idle");
     stopCapture();
     stopPlayback();
 
@@ -176,6 +200,9 @@ export function useGeminiLive({
 
     setLiveError(null);
     setConnectionState("connecting");
+    setAgentResponseStatus("idle");
+    audioChunksSentRef.current = 0;
+    setAudioChunksSent(0);
     readyRef.current = false;
 
     const token = await getIdToken(false);
@@ -244,12 +271,14 @@ export function useGeminiLive({
       }
 
       if (msg.type === "audio") {
+        setAgentResponseStatus("speaking");
         enqueuePlaybackPcm24k(msg.data);
         return;
       }
 
       if (msg.type === "interrupted") {
         stopPlayback();
+        setAgentResponseStatus("interrupted");
         appendTranscript("system", "Agent interrupted by operator.");
         return;
       }
@@ -280,9 +309,17 @@ export function useGeminiLive({
         return;
       }
 
+      if (msg.type === "turn_complete") {
+        setAgentResponseStatus((prev) =>
+          prev === "interrupted" ? "interrupted" : "responded"
+        );
+        return;
+      }
+
       if (msg.type === "error") {
         setLiveError(msg.detail || "Gemini Live session error.");
         setConnectionState("error");
+        setAgentResponseStatus("error");
       }
     };
 
@@ -292,6 +329,7 @@ export function useGeminiLive({
       }
       setLiveError("WebSocket connection error. Verify backend is running.");
       setConnectionState("error");
+      setAgentResponseStatus("error");
     };
 
     ws.onclose = (ev) => {
@@ -305,6 +343,7 @@ export function useGeminiLive({
       if (ev.code === 4401 || ev.code === 4403) {
         setLiveError("Voice session rejected: authentication or role check failed.");
         setConnectionState("error");
+        setAgentResponseStatus("error");
       } else {
         setConnectionState((prev) => (prev === "error" ? "error" : "disconnected"));
       }
@@ -359,6 +398,8 @@ export function useGeminiLive({
     isCapturing,
     isOperatorSpeaking,
     isAgentSpeaking,
+    audioChunksSent,
+    agentResponseStatus,
     pttActive,
     setPttActive,
     startSession,

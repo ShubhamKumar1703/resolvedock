@@ -13,9 +13,10 @@ function readSrc(relPath) {
   return fs.readFileSync(path.join(FRONTEND_SRC, relPath), "utf8");
 }
 
-test("sortDemoPurchaseOrdersFirst puts PO-DEMO-01..06 before PO-7842 in deterministic order", () => {
+test("sortDemoPurchaseOrdersFirst puts PO-DEMO-01..07 before PO-7842 in deterministic order", () => {
   const input = [
     { po_id: "PO-7842" },
+    { po_id: "PO-DEMO-07" },
     { po_id: "PO-DEMO-06" },
     { po_id: "PO-DEMO-01" },
     { po_id: "PO-DEMO-03" },
@@ -31,11 +32,12 @@ test("sortDemoPurchaseOrdersFirst puts PO-DEMO-01..06 before PO-7842 in determin
     "PO-DEMO-04",
     "PO-DEMO-05",
     "PO-DEMO-06",
+    "PO-DEMO-07",
     "PO-7842",
   ]);
 });
 
-test("receiving page supports switching across all six demo POs and isolates case UI", () => {
+test("receiving page supports switching across all seven demo POs and isolates case UI", () => {
   const receivingSrc = readSrc("app/receiving/page.tsx");
   assert.match(receivingSrc, /listPurchaseOrders\(getIdToken\)/);
   assert.match(receivingSrc, /aria-label="Select demo scenario or purchase order"/);
@@ -50,4 +52,15 @@ test("supervisor page loads inventory balance dynamically from active case wareh
   assert.match(supervisorSrc, /fetchInventoryBalance\(nextWh, nextSku, getIdToken\)/);
   assert.match(supervisorSrc, /Live Warehouse Balance \(\{balanceTarget\.warehouseId\} \/ \{balanceTarget\.sku\}\):/);
   assert.match(supervisorSrc, /c\.po_snapshot\.sku_name/);
+});
+
+test("useGeminiLive and receiving page expose real audio-stream and interruption diagnostics", () => {
+  const hookSrc = readSrc("hooks/useGeminiLive.ts");
+  const receivingSrc = readSrc("app/receiving/page.tsx");
+
+  assert.match(hookSrc, /audioChunksSent/);
+  assert.match(hookSrc, /agentResponseStatus/);
+  assert.match(receivingSrc, /Audio: streaming \(\$\{live\.audioChunksSent\}\)/);
+  assert.match(receivingSrc, /Audio: PTT gated \(\$\{live\.audioChunksSent\}\)/);
+  assert.match(receivingSrc, /Agent interrupted/);
 });

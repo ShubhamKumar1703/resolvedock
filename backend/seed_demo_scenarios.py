@@ -1,6 +1,6 @@
 r"""Safe, idempotent additive demo scenario pack provisioning & status tool.
 
-Provisions six isolated demonstration scenarios (RD-DEMO-01 through RD-DEMO-06)
+Provisions seven isolated demonstration scenarios (RD-DEMO-01 through RD-DEMO-07)
 under dedicated demo warehouse ``WH-DEMO-01`` with distinct SKUs and inventory
 balances so scenarios never contaminate each other or existing ``PO-7842`` /
 ``WH-BLR-01`` data.
@@ -189,6 +189,25 @@ DEMO_SCENARIOS: tuple[DemoScenarioSpec, ...] = (
         asn_declared_qty=118,
         intended_physical_qty=116,
         intended_damaged_qty=2,
+        requires_photo=True,
+    ),
+    DemoScenarioSpec(
+        scenario_id="RD-DEMO-07",
+        display_name="Noisy-Dock Voice Receiving",
+        po_id="PO-DEMO-07",
+        po_number="RD-DEMO-07",
+        asn_id="ASN-DEMO-07",
+        challan_number="DC-DEMO-07",
+        sku="SKU-DEMO-07",
+        sku_name="[RD-DEMO-07] Noisy-Dock Voice Receiving — Industrial Strapping Coils",
+        supplier_id="SUP-DEMO-07",
+        supplier_name="Satpura Industrial Fasteners & Packaging Ltd.",
+        carrier_name="Peninsula Heavy Freight Lines",
+        vehicle_number="KA-05-DM-0707",
+        ordered_qty=96,
+        asn_declared_qty=94,
+        intended_physical_qty=92,
+        intended_damaged_qty=1,
         requires_photo=True,
     ),
 )
@@ -466,7 +485,7 @@ def create_scenarios(db: Any) -> dict[str, str]:
 
 
 def print_status(db: Any) -> list[dict[str, Any]]:
-    """Read and print current status across all six demo scenarios + baseline guard."""
+    """Read and print current status across all seven demo scenarios + baseline guard."""
     repo = FirestoreRepository(db)
     rows: list[dict[str, Any]] = []
 
@@ -533,7 +552,7 @@ def print_status(db: Any) -> list[dict[str, Any]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="ResolveDock additive 6-scenario demo provisioning & status utility"
+        description="ResolveDock additive 7-scenario demo provisioning & status utility"
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
@@ -549,7 +568,7 @@ def main() -> int:
     group.add_argument(
         "--status",
         action="store_true",
-        help="Display status of all 6 demo scenarios and protected baseline.",
+        help="Display status of all 7 demo scenarios and protected baseline.",
     )
     args = parser.parse_args()
 
